@@ -71,3 +71,6 @@ html[data-theme=light] .pending:after{background:linear-gradient(110deg,transpar
 .input-line .round.labeled .icon{display:none}
 .input-line .round.labeled .label{display:inline}
 @media(max-width:700px){.composer .input-line .round.labeled{height:40px;padding:0 13px;font-size:12px}}
+/* --- Render meter text stays light on the dark glass card in every theme --- */
+.render-meter,.render-meter :is(span,output,small,button){color:#fff}
+.render-meter small{color:#f0f0f0}

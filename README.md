@@ -4,9 +4,38 @@ Image, video and music generation right in your browser on WebGPU — no install
 
 Built off of [webgpu-kernels/diffusers.js](https://huggingface.co/spaces/webgpu-kernels/diffusers.js) on Hugging Face.
 
+[![Watch the tour](assets/tour-home.webp)](tour.mp4)
+
+## Tour
+
+[Watch the 18-second tour (tour.mp4)](tour.mp4)
+
+See the home screen, the live wave field while a model is generating, the result page with image editing, and your local gallery.
+
+| Home | Generating | Result page | Gallery |
+| --- | --- | --- | --- |
+| ![Home screen](assets/tour-home.webp) | ![Wave field while generating](assets/tour-generating.webp) | ![Generated image result](assets/tour-result.webp) | ![Local gallery](assets/tour-gallery.webp) |
+
+## Examples
+
+All of these images were generated directly in the browser with **Bonsai Image · Ternary** at 512 × 512 in 4 steps.
+
+| Example | Prompt | Generated image |
+| --- | --- | --- |
+| Rooftop gardener | A tiny brass robot watering a row of sunflowers on a rooftop garden at golden hour, warm cinematic light, shallow depth of field | ![Tiny brass robot watering sunflowers](assets/bonsai-robot-sunflowers.webp) |
+| Bookshop booth | A cozy bookshop inside an old red telephone booth on a rainy London street, glowing windows, puddle reflections, storybook illustration | ![Bookshop inside a red telephone booth](assets/bonsai-bookshop-booth.webp) |
+| Alpine nap | A snow leopard asleep on a mossy rock beside a turquoise alpine lake, crisp morning light, wildlife photography | ![Snow leopard beside an alpine lake](assets/bonsai-snow-leopard.webp) |
+| Ramen | A steaming bowl of ramen with a soft-boiled egg and scallions on a rustic wooden table, overhead food photography, moody light | ![Bowl of ramen on a wooden table](assets/bonsai-ramen-bowl.webp) |
+| Paper lighthouse | A paper-cut diorama of a lighthouse on a cliff with layered teal waves and a pale moon, handcrafted paper texture | ![Paper-cut lighthouse diorama](assets/bonsai-paper-lighthouse.webp) |
+| Lavender road trip | A vintage yellow camper van beside a lavender field under a dramatic summer sky, 35mm film photo | ![Yellow camper van in a lavender field](assets/bonsai-camper-lavender.webp) |
+| Dawn fisherman | An astronaut in a white suit sitting on a wooden dock fishing in a calm mountain lake at dawn, soft pastel colors, digital painting | ![Astronaut fishing at dawn](assets/bonsai-astronaut-fishing.webp) |
+| Windowsill terrarium | A glass terrarium with tiny mushrooms and ferns on a windowsill, soft morning backlight, macro photography | ![Glass terrarium with mushrooms and ferns](assets/bonsai-terrarium.webp) |
+| Fireside reader | A fluffy orange cat wearing round glasses reading a newspaper in a tiny armchair by a fireplace, oil painting | ![Orange cat reading a newspaper](assets/bonsai-cat-newspaper.webp) |
+
 ## What's here
 
 - **Image generation** with Bonsai Image, Qwen-Image 2.1 (with the DMD2 Lightning LoRA), FLUX.3 Klein and DreamLite.
+- **Local gallery** at `/gallery`: every image, video and song you generate is kept in this browser and shown there, with previews, search, downloads and delete.
 - **Image editing and super resolution** (Qwen-Image edit, Kandinsky ImageSR 2.0 upscaling).
 - **Video generation** with Wan 2.1.
 - **Music generation** with ACE-Step 1.5 XL Turbo, from a prompt and optional lyrics.

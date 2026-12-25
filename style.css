@@ -76,3 +76,9 @@ html[data-theme=light] .pending:after{background:linear-gradient(110deg,transpar
 .render-meter small{color:#f0f0f0}
 /* --- Primary button keeps its contrast text on hover in light theme --- */
 html[data-theme=light] .primary:hover,html[data-theme=light] .primary:active,html[data-theme=light] .primary:focus-visible{color:var(--on-accent)}
+/* --- Home examples line: link to the local gallery --- */
+.recents>span .or{color:var(--faint)}
+.recents>span .gallery-link{color:var(--text);font-weight:550;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px;transition:color .12s,text-decoration-color .12s}
+.recents>span .gallery-link:hover{color:#fff;text-decoration-color:currentColor}
+.recents>span:has(.gallery-link){flex-wrap:wrap;justify-content:center;row-gap:4px}
+html[data-theme=light] .recents>span .gallery-link:hover{color:#0a0a0a}

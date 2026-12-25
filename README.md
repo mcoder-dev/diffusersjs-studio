@@ -1,36 +1,29 @@
----
-title: Diffusers.js
-emoji: 🧨
-colorFrom: blue
-colorTo: green
-sdk: static
-pinned: false
-short_description: Image, video and music generation in your browser on WebGPU
-thumbnail: https://cdn-uploads.huggingface.co/production/uploads/61b253b7ac5ecaae3d1efe0c/aa48PrWyUB26r5ZhEOK3Q.png
-models:
-- prism-ml/bonsai-image-ternary-4B-mlx-2bit
-- prism-ml/bonsai-image-binary-4B-mlx-1bit
-- unsloth/Qwen-Image-2.1-GGUF
-- unsloth/Qwen-Image-2.1-Turbo-GGUF
-- Qwen/Qwen-Image-2.1
-- Qwen/Qwen-Image-2.1-Turbo
-- unsloth/Qwen3-VL-8B-Instruct-GGUF
-- Qwen/Qwen3-VL-8B-Instruct-GGUF
-- linoyts/Qwen-Image-2.1-DMD2-2steps
-- linoyts/Qwen-Image-2.1-DMD2-1step
-- madebyollin/taeqi2_1
-- unsloth/flux-3-image-klein-GGUF
-- unsloth/flux-3-image-klein
-- black-forest-labs/flux-3-image-klein
-- carlofkl/DreamLite-mobile
-- ideogram-ai/Ideogram-4.6-dev-nf4
-- linoyts/Ideogram-4.6-dev-DMD2-2steps
-- Wan-AI/Wan2.1-T2V-1.3B-Diffusers
-- city96/umt5-xxl-encoder-gguf
-- Kijai/WanVideo_comfy
-- kandinskylab/Kandinsky-ImageSR-2.0-GGUF
-- kandinskylab/Kandinsky-ImageSR-2.0-Diffusers
-- ACE-Music/acestep-v15-xl-turbo-diffusers
----
+# Diffusers.js Studio
 
-Check out the configuration reference at https://huggingface.co/docs/hub/spaces-config-reference
+Image, video and music generation right in your browser on WebGPU — no install, no server, no uploads. Models are downloaded once and kept in your browser's storage.
+
+Built off of [webgpu-kernels/diffusers.js](https://huggingface.co/spaces/webgpu-kernels/diffusers.js) on Hugging Face.
+
+## What's here
+
+- **Image generation** with Bonsai Image, Qwen-Image 2.1 (with the DMD2 Lightning LoRA), FLUX.3 Klein and DreamLite.
+- **Image editing and super resolution** (Qwen-Image edit, Kandinsky ImageSR 2.0 upscaling).
+- **Video generation** with Wan 2.1.
+- **Music generation** with ACE-Step 1.5 XL Turbo, from a prompt and optional lyrics.
+- Colored model provider logos from their Hugging Face profiles, shown on black or white tiles.
+- A theme switch in the top-right corner: **Dark**, **Light** or **Auto** (follows your system).
+
+## Run locally
+
+This is a static site. Serve the folder with any static file server:
+
+```sh
+python -m http.server 8765
+```
+
+Then open <http://localhost:8765> in a WebGPU-capable browser (a recent Chrome, Edge or Chromium-based browser).
+
+## Credits
+
+- Original project: [webgpu-kernels/diffusers.js](https://huggingface.co/spaces/webgpu-kernels/diffusers.js) — built off of this Space.
+- Model weights and provider logos belong to their respective authors on Hugging Face: [prism-ml](https://huggingface.co/prism-ml), [Qwen](https://huggingface.co/Qwen), [black-forest-labs](https://huggingface.co/black-forest-labs), [carlofkl](https://huggingface.co/carlofkl), [Wan-AI](https://huggingface.co/Wan-AI), [kandinskylab](https://huggingface.co/kandinskylab) and [ACE-Music](https://huggingface.co/ACE-Music).

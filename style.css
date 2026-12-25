@@ -74,3 +74,5 @@ html[data-theme=light] .pending:after{background:linear-gradient(110deg,transpar
 /* --- Render meter text stays light on the dark glass card in every theme --- */
 .render-meter,.render-meter :is(span,output,small,button){color:#fff}
 .render-meter small{color:#f0f0f0}
+/* --- Primary button keeps its contrast text on hover in light theme --- */
+html[data-theme=light] .primary:hover,html[data-theme=light] .primary:active,html[data-theme=light] .primary:focus-visible{color:var(--on-accent)}

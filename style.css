@@ -60,3 +60,14 @@ html[data-theme=light] .record-details dl div{border-bottom-color:var(--line)}
 html[data-theme=light] .models.preparing[open]{background:var(--bg)}
 html[data-theme=light] .pending{background:linear-gradient(125deg,#ececea,#f7f7f5 60%,#e6e6e2)}
 html[data-theme=light] .pending:after{background:linear-gradient(110deg,transparent 36%,#00000014 50%,transparent 64%) 190% 50%/240% 100%}
+/* --- Animated WebGPU field while a generation is running --- */
+.pending .field-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0;opacity:0;transition:opacity .3s ease;pointer-events:none}
+.pending .field-canvas.ready{opacity:1}
+.pending canvas:not(.field-canvas){position:relative;z-index:1}
+.pending:has(.field-canvas.ready):after{display:none}
+/* --- Record page edit button --- */
+.composer .input-line .round.labeled{width:auto;height:44px;border-radius:999px;padding:0 20px;gap:6px;font-size:14px;letter-spacing:-.01em;white-space:nowrap}
+.input-line .round .label{display:none}
+.input-line .round.labeled .icon{display:none}
+.input-line .round.labeled .label{display:inline}
+@media(max-width:700px){.composer .input-line .round.labeled{height:40px;padding:0 13px;font-size:12px}}

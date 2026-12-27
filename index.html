@@ -69,14 +69,12 @@ aria-label="View diffusersjs-studio on GitHub" target="_blank" rel="noopener nor
 <form id="composer" class="composer">
 <div class="input-line">
 <div id="refs" class="refs" hidden></div>
-<button type="button" class="source" id="attach" title="Add an image" aria-label="Add an image" data-if="pictures"><svg class="icon" aria-hidden="true"><use href="#i-add"/></svg></button>
+<textarea id="prompt" class="prompt-textarea" rows="1" placeholder="Describe an image…" aria-label="Prompt" data-unless="upscale" autofocus></textarea>
+<div class="prompt-actions">
+<button type="button" class="source prompt-action" id="attach" title="Add an image" aria-label="Add an image" data-if="pictures"><svg class="icon" aria-hidden="true"><use href="#i-add"/></svg></button>
 <span class="media-symbol" data-if="video" hidden><svg class="icon" aria-hidden="true"><use href="#i-video"/></svg></span>
 <span class="media-symbol" data-if="audio" hidden><svg class="icon" aria-hidden="true"><use href="#i-audio"/></svg></span>
-<textarea id="prompt" rows="1" placeholder="Describe an image…" aria-label="Prompt" data-unless="upscale" autofocus></textarea>
 <div id="scale" class="scale-choice" role="group" aria-label="Upscale factor" data-if="upscale" hidden></div>
-<button id="generate" class="round primary" type="submit" aria-label="Generate"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg><span class="label" id="generateLabel"></span></button>
-</div>
-<div class="options">
 <button type="button" id="task" class="task" aria-expanded="false" popovertarget="task-menu"></button>
 <button type="button" id="modelChip" class="model" aria-haspopup="dialog">
 <span class="dot" id="modelDot"></span><span id="modelName"></span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>
@@ -84,6 +82,8 @@ aria-label="View diffusersjs-studio on GitHub" target="_blank" rel="noopener nor
 <button type="button" id="options" class="opts" aria-label="Generation settings" aria-haspopup="dialog">
 <svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg><span id="sizeLabel"></span>
 </button>
+<button id="generate" class="round primary" type="submit" aria-label="Generate"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg><span class="label" id="generateLabel"></span></button>
+</div>
 </div>
 <div class="lyrics" data-if="audio" hidden>
 <div><label for="lyrics">Lyrics</label><select id="language" aria-label="Lyrics language"></select>
@@ -278,5 +278,6 @@ Give the lyrics room: a verse and a chorus fill about 30 seconds. Choose the lan
 <div id="toast" class="toast" role="status"></div>
 <script type="module" src="./main.js"></script>
 <script src="./theme.js" defer></script>
+<script src="./prompt-input.js" defer></script>
 </body>
 </html>

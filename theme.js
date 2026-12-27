@@ -1,5 +1,7 @@
 (() => {
   const root = document.documentElement;
+  const toggle = document.getElementById('themeToggle');
+  const buttons = [...document.querySelectorAll('#themeToggle [data-theme-choice]')];
   const button = document.getElementById('theme');
   const label = document.getElementById('themeLabel');
   const icon = button?.querySelector('use');
@@ -14,6 +16,16 @@
   function render(choice) {
     root.dataset.themeChoice = choice;
     root.dataset.theme = resolve(choice);
+
+    if (toggle && buttons.length) {
+      for (const item of buttons) {
+        item.setAttribute(
+          'aria-pressed',
+          String(item.dataset.themeChoice === root.dataset.theme),
+        );
+      }
+    }
+
     if (label) label.textContent = names[choice];
     if (icon) icon.setAttribute('href', icons[choice]);
     if (button) {
@@ -31,6 +43,10 @@
   }
 
   render(themes.includes(root.dataset.themeChoice) ? root.dataset.themeChoice : 'dark');
+
+  for (const item of buttons) {
+    item.addEventListener('click', () => choose(item.dataset.themeChoice));
+  }
 
   button?.addEventListener('click', () => {
     const current = root.dataset.themeChoice || 'dark';

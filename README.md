@@ -4,11 +4,11 @@ Image, video and music generation right in your browser on WebGPU — no install
 
 Built off of [webgpu-kernels/diffusers.js](https://huggingface.co/spaces/webgpu-kernels/diffusers.js) on Hugging Face.
 
-[![Watch the tour](assets/tour-home.webp)](tour.mp4)
+[![Watch the tour](assets/tour-home.webp)](https://github.com/mcoder-dev/diffusersjs-studio/releases/download/v1.0.0/tour.mp4)
 
 ## Tour
 
-[Watch the 18-second tour (tour.mp4)](tour.mp4)
+[Watch the 18-second tour (tour.mp4)](https://github.com/mcoder-dev/diffusersjs-studio/releases/download/v1.0.0/tour.mp4)
 
 See the home screen, the live wave field while a model is generating, the result page with image editing, and your local gallery.
 

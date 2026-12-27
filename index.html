@@ -240,39 +240,38 @@ aria-label="View diffusersjs-studio on GitHub" target="_blank" rel="noopener nor
 </dialog>
 <dialog id="songGuide" class="guide" closedby="any" aria-labelledby="guideTitle">
 <header class="models-head">
-<div><h2 id="guideTitle">Writing a song for ACE-Step</h2><p>Brief it like a band in the studio: the prompt says how the song sounds, the lyrics what it sings.</p></div>
+<div><h2 id="guideTitle">Writing a song for ACE-Step</h2><p>Think of the prompt as the studio brief and the lyrics as the script: one shapes the sound, the other tells the story.</p></div>
 <button type="button" class="icon-btn" data-close title="Close (Esc)" aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button>
 </header>
 <div class="guide-body">
 <section>
 <h3>The prompt: how it sounds</h3>
-<p>Name the genre, the instruments, the mood, the voice and the production, in a sentence or two. “A sad song” leaves the model to
-guess; “Melancholic indie folk with fingerpicked acoustic guitar and soft cello, a breathy female voice, slow tempo, intimate
-bedroom recording” tells it.</p>
+<p>Describe the record you want to hear — style, instruments, mood, singer and the room it was made in. A couple of specific details go much further than a label.
+“A sad song” asks the model to guess; “Slow indie-folk ballad with picked acoustic guitar, soft cello, breathy female vocals and warm bedroom reverb” paints a clear picture.</p>
 </section>
 <section>
 <h3>The lyrics: what it sings</h3>
-<p>Give each section a tag on a line of its own, <code>[Intro]</code>, <code>[Verse]</code>, <code>[Pre-Chorus]</code>,
-<code>[Chorus]</code>, <code>[Bridge]</code> or <code>[Outro]</code>, with a blank line between sections. A tag can say how the
-section sounds: <code>[Chorus - anthemic]</code>, <code>[Verse - whispered]</code>. Lines of 6 to 10 syllables sing best.
-UPPERCASE stresses a word, and (parentheses) are backing vocals or echoes. Leave Lyrics blank for an instrumental.</p>
+<p>Mark each section with a bracketed tag on its own line — <code>[Intro]</code>, <code>[Verse]</code>, <code>[Pre-Chorus]</code>,
+<code>[Chorus]</code>, <code>[Bridge]</code> or <code>[Outro]</code> — and leave a blank line between sections. Tags can also direct the performance, like
+<code>[Chorus - anthemic]</code> or <code>[Verse - whispered]</code>. Keep lines around six to ten syllables so they sit comfortably on the beat.
+CAPITALS add emphasis, while (parentheses) read as backing vocals or echoes. Leave the Lyrics box empty for an instrumental.</p>
 </section>
 <section>
 <h3>Length, tempo, key and language</h3>
-<p>Left on Auto, the tempo, key and time signature are the model's to choose from the prompt and lyrics. To set them: slow songs
-run at 60–80 BPM, medium ones 90–120 and fast ones 130–180, and a major key sounds bright where a minor one sounds melancholic.
-Give the lyrics room: a verse and a chorus fill about 30 seconds. Choose the language next to Lyrics.</p>
+<p>With tempo, key and time signature left on Auto, ACE-Step chooses what suits the prompt and lyrics. Set them yourself when you have a clear target:
+slow songs usually sit around 60–80 BPM, mid-tempo songs around 90–120 and fast tracks around 130–180. Major keys tend to sound bright; minor keys sound more wistful.
+A verse plus a chorus needs roughly 30 seconds, so give longer songs enough room. Pick the lyric language from the menu beside Lyrics.</p>
 </section>
 <section>
 <h3>Make a few</h3>
-<p>The same brief comes out differently with every seed: make several and keep the best.</p>
+<p>Every seed gives the same brief a different performance, so render a small batch and audition the takes before keeping your favorite.</p>
 </section>
 <section>
 <h3>Examples</h3>
-<p class="hint">Each sets the prompt, the lyrics, the length, tempo, key, time signature and language it was written for.</p>
+<p class="hint">Each original example below includes its prompt, lyrics, length, tempo, key, time signature and language. Press Use it to load the whole brief.</p>
 <div id="songExamples" class="examples"></div>
 </section>
-<p class="hint">From <a href="https://github.com/ACE-Music/ACE-Step-1.5/blob/main/docs/en/ace_step_musicians_guide.md" target="_blank" rel="noopener">ACE-Step's musician's guide</a>.</p>
+<p class="hint">Studio notes and examples written for this page.</p>
 </div>
 </dialog>
 <div id="toast" class="toast" role="status"></div>

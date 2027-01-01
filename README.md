@@ -34,11 +34,11 @@ All five 3D models were generated directly in the browser with **FLiTo** (`apple
 
 | Input picture | Full 3D model | Gaussians |
 | --- | --- | --- |
-| ![Alien input](assets/three/alien.webp) | ![Alien 3D Gaussian splat](assets/three/alien-poster.webp) | 387,584 |
-| ![White flower input](assets/three/flower.webp) | ![White flower 3D Gaussian splat](assets/three/flower-poster.webp) | 465,792 |
-| ![Rubber duck input](assets/three/duck.webp) | ![Rubber duck 3D Gaussian splat](assets/three/duck-poster.webp) | 585,280 |
-| ![Ping-pong paddle input](assets/three/paddle.webp) | ![Ping-pong paddle 3D Gaussian splat](assets/three/paddle-poster.webp) | 248,576 |
-| ![Wombat input](assets/three/wombat.webp) | ![Wombat 3D Gaussian splat](assets/three/wombat-poster.webp) | 789,888 |
+| <img src="assets/three/alien.webp" width="150" alt="Alien input"> | <img src="assets/three/alien-poster.webp" width="150" alt="Alien 3D Gaussian splat"> | 387,584 |
+| <img src="assets/three/flower.webp" width="150" alt="White flower input"> | <img src="assets/three/flower-poster.webp" width="150" alt="White flower 3D Gaussian splat"> | 465,792 |
+| <img src="assets/three/duck.webp" width="150" alt="Rubber duck input"> | <img src="assets/three/duck-poster.webp" width="150" alt="Rubber duck 3D Gaussian splat"> | 585,280 |
+| <img src="assets/three/paddle.webp" width="150" alt="Ping-pong paddle input"> | <img src="assets/three/paddle-poster.webp" width="150" alt="Ping-pong paddle 3D Gaussian splat"> | 248,576 |
+| <img src="assets/three/wombat.webp" width="150" alt="Wombat input"> | <img src="assets/three/wombat-poster.webp" width="150" alt="Wombat 3D Gaussian splat"> | 789,888 |
 
 ## What's here
 

@@ -31,11 +31,11 @@ const TIME_SIGNATURES = { 3: '3/4', 4: '4/4', 6: '6/8' };
 
 // Built-in 3D examples: real FLiTo image-to-3D outputs shipped with the studio.
 const THREE_EXAMPLES = [
-  { slug: 'alien', title: 'Alien', gaussians: 60000 },
-  { slug: 'flower', title: 'White flower', gaussians: 60000 },
-  { slug: 'duck', title: 'Rubber duck', gaussians: 60000 },
-  { slug: 'paddle', title: 'Ping-pong paddle', gaussians: 60000 },
-  { slug: 'wombat', title: 'Wombat', gaussians: 60000 },
+  { slug: 'alien', title: 'Alien', gaussians: 387584 },
+  { slug: 'flower', title: 'White flower', gaussians: 465792 },
+  { slug: 'duck', title: 'Rubber duck', gaussians: 585280 },
+  { slug: 'paddle', title: 'Ping-pong paddle', gaussians: 248576 },
+  { slug: 'wombat', title: 'Wombat', gaussians: 789888 },
 ];
 let stopViewer = null;
 
@@ -524,7 +524,7 @@ function openLightbox(item) {
   if (audioCanvas) requestAnimationFrame(() => drawWave(audioCanvas, record.waveform));
   if (threeHost) {
     const posterUrl = record.poster ? blobUrl(`${item.id}:poster`, record.poster) : undefined;
-    mountViewer3D(threeHost, { url, posterUrl }).then((cleanup) => {
+    mountViewer3D(threeHost, { url: record.viewerUrl || url, posterUrl }).then((cleanup) => {
       if (lightbox.open && threeHost.isConnected) stopViewer = cleanup;
       else cleanup();
     }).catch((error) => {
@@ -610,6 +610,7 @@ async function loadThreeExamples() {
         width: 512,
         height: 512,
         gaussians: example.gaussians || undefined,
+        viewerUrl: `${base}.splat`,
         prompt: '',
         blob,
         ...(poster ? { poster } : {}),

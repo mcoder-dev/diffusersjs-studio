@@ -74,23 +74,38 @@ export function parseSplatPLY(buffer) {
   const ir = at.get('f_dc_0'), ig = at.get('f_dc_1'), ib = at.get('f_dc_2');
   const io = at.get('opacity');
   const is0 = at.get('scale_0'), is1 = at.get('scale_1'), is2 = at.get('scale_2');
+  const iq0 = at.get('rot_0'), iq1 = at.get('rot_1'), iq2 = at.get('rot_2'), iq3 = at.get('rot_3');
+  const hasRot = iq0 !== undefined && iq1 !== undefined && iq2 !== undefined && iq3 !== undefined;
 
   const out = new Float32Array(count * 8);
+  const attrs = new Float32Array(count * 14);
   let minX = Infinity, minY = Infinity, minZ = Infinity;
   let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
-  for (let i = 0, o = 0, base = 0; i < count; i++, o += 8, base += stride) {
+  for (let i = 0, o = 0, a = 0, base = 0; i < count; i++, o += 8, a += 14, base += stride) {
     const x = floats[base + ix], y = floats[base + iy], z = floats[base + iz];
-    out[o] = x;
-    out[o + 1] = y;
-    out[o + 2] = z;
-    out[o + 3] = clamp01(0.5 + SH_C0 * floats[base + ir]);
-    out[o + 4] = clamp01(0.5 + SH_C0 * floats[base + ig]);
-    out[o + 5] = clamp01(0.5 + SH_C0 * floats[base + ib]);
-    out[o + 6] = sigmoid(floats[base + io]);
+    const r = clamp01(0.5 + SH_C0 * floats[base + ir]);
+    const g = clamp01(0.5 + SH_C0 * floats[base + ig]);
+    const b = clamp01(0.5 + SH_C0 * floats[base + ib]);
+    const op = sigmoid(floats[base + io]);
     const s0 = Math.exp(floats[base + is0]);
     const s1 = Math.exp(floats[base + is1]);
     const s2 = Math.exp(floats[base + is2]);
+    out[o] = x; out[o + 1] = y; out[o + 2] = z;
+    out[o + 3] = r; out[o + 4] = g; out[o + 5] = b;
+    out[o + 6] = op;
     out[o + 7] = Math.max(s0, s1, s2);
+    attrs[a] = x; attrs[a + 1] = y; attrs[a + 2] = z;
+    attrs[a + 3] = r; attrs[a + 4] = g; attrs[a + 5] = b;
+    attrs[a + 6] = op;
+    attrs[a + 7] = s0; attrs[a + 8] = s1; attrs[a + 9] = s2;
+    if (hasRot) {
+      let qw = floats[base + iq0], qx = floats[base + iq1], qy = floats[base + iq2], qz = floats[base + iq3];
+      const ql = Math.hypot(qw, qx, qy, qz);
+      if (ql > 1e-8) { qw /= ql; qx /= ql; qy /= ql; qz /= ql; } else { qw = 1; qx = qy = qz = 0; }
+      attrs[a + 10] = qx; attrs[a + 11] = qy; attrs[a + 12] = qz; attrs[a + 13] = qw;
+    } else {
+      attrs[a + 10] = 0; attrs[a + 11] = 0; attrs[a + 12] = 0; attrs[a + 13] = 1;
+    }
     if (x < minX) minX = x;
     if (y < minY) minY = y;
     if (z < minZ) minZ = z;
@@ -110,31 +125,66 @@ export function parseSplatPLY(buffer) {
   }
   if (!Number.isFinite(radius) || radius <= 0) radius = 1;
   const inv = 1 / radius;
-  for (let o = 0; o < out.length; o += 8) {
+  for (let o = 0, a = 0; o < out.length; o += 8, a += 14) {
     out[o] = (out[o] - cx) * inv;
     out[o + 1] = (out[o + 1] - cy) * inv;
     out[o + 2] = (out[o + 2] - cz) * inv;
     out[o + 7] *= inv;
+    attrs[a] = (attrs[a] - cx) * inv;
+    attrs[a + 1] = (attrs[a + 1] - cy) * inv;
+    attrs[a + 2] = (attrs[a + 2] - cz) * inv;
+    attrs[a + 7] *= inv; attrs[a + 8] *= inv; attrs[a + 9] *= inv;
   }
-  return { count, data: out, radius };
+  return { count, data: out, attrs, radius };
 }
 
-function splatsToRenderData(splats) {
-  const count = splats.count;
+function halfToFloat(h) {
+  const sign = (h & 0x8000) ? -1 : 1;
+  const exp = (h >> 10) & 0x1f;
+  const frac = h & 0x3ff;
+  if (exp === 0) return sign * Math.pow(2, -14) * (frac / 1024);
+  if (exp === 31) return frac ? NaN : sign * Infinity;
+  return sign * Math.pow(2, exp - 15) * (1 + frac / 1024);
+}
+
+/**
+ * Parse the compact binary splat format used by the built-in 3D examples:
+ * "GSPL", uint32 version, uint32 count, then 20 bytes per Gaussian
+ * (position f16x3, colour u8x3, opacity u8, scale f16x3, rotation i8x4 xyzw).
+ */
+export function parseSplatBinary(buffer) {
+  const dv = new DataView(buffer);
+  if (dv.byteLength < 12 || dv.getUint32(0, true) !== 0x4c505347 || dv.getUint32(4, true) !== 1) {
+    throw new Error('Not a valid compact splat file');
+  }
+  const count = dv.getUint32(8, true);
+  if (count <= 0 || dv.byteLength < 12 + count * 20) throw new Error('Splat file is truncated');
   const out = new Float32Array(count * 8);
-  const p = splats.positions, sh = splats.sh, op = splats.opacity_logits, sc = splats.scales;
+  const attrs = new Float32Array(count * 14);
   let minX = Infinity, minY = Infinity, minZ = Infinity;
   let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
-  for (let i = 0, o = 0; i < count; i++, o += 8) {
-    const b = i * 3;
-    const x = p[b], y = p[b + 1], z = p[b + 2];
+  for (let i = 0, o = 0, a = 0, off = 12; i < count; i++, o += 8, a += 14, off += 20) {
+    const x = halfToFloat(dv.getUint16(off, true));
+    const y = halfToFloat(dv.getUint16(off + 2, true));
+    const z = halfToFloat(dv.getUint16(off + 4, true));
+    const r = dv.getUint8(off + 6) / 255;
+    const g = dv.getUint8(off + 7) / 255;
+    const b = dv.getUint8(off + 8) / 255;
+    const op = dv.getUint8(off + 9) / 255;
+    const s0 = halfToFloat(dv.getUint16(off + 10, true));
+    const s1 = halfToFloat(dv.getUint16(off + 12, true));
+    const s2 = halfToFloat(dv.getUint16(off + 14, true));
+    let qx = dv.getInt8(off + 16) / 127, qy = dv.getInt8(off + 17) / 127;
+    let qz = dv.getInt8(off + 18) / 127, qw = dv.getInt8(off + 19) / 127;
+    const ql = Math.hypot(qx, qy, qz, qw);
+    if (ql > 1e-8) { qx /= ql; qy /= ql; qz /= ql; qw /= ql; } else { qx = qy = qz = 0; qw = 1; }
     out[o] = x; out[o + 1] = y; out[o + 2] = z;
-    // sh stores coefficients per gaussian: [r,g,b, r,g,b, ...]
-    out[o + 3] = clamp01(0.5 + SH_C0 * sh[b]);
-    out[o + 4] = clamp01(0.5 + SH_C0 * sh[b + 1]);
-    out[o + 5] = clamp01(0.5 + SH_C0 * sh[b + 2]);
-    out[o + 6] = sigmoid(op[i]);
-    out[o + 7] = Math.exp(Math.max(sc[b], sc[b + 1], sc[b + 2]));
+    out[o + 3] = r; out[o + 4] = g; out[o + 5] = b; out[o + 6] = op;
+    out[o + 7] = Math.max(s0, s1, s2);
+    attrs[a] = x; attrs[a + 1] = y; attrs[a + 2] = z;
+    attrs[a + 3] = r; attrs[a + 4] = g; attrs[a + 5] = b; attrs[a + 6] = op;
+    attrs[a + 7] = s0; attrs[a + 8] = s1; attrs[a + 9] = s2;
+    attrs[a + 10] = qx; attrs[a + 11] = qy; attrs[a + 12] = qz; attrs[a + 13] = qw;
     if (x < minX) minX = x;
     if (y < minY) minY = y;
     if (z < minZ) minZ = z;
@@ -153,13 +203,90 @@ function splatsToRenderData(splats) {
   }
   if (!Number.isFinite(radius) || radius <= 0) radius = 1;
   const inv = 1 / radius;
-  for (let o = 0; o < out.length; o += 8) {
+  for (let o = 0, a = 0; o < out.length; o += 8, a += 14) {
     out[o] = (out[o] - cx) * inv;
     out[o + 1] = (out[o + 1] - cy) * inv;
     out[o + 2] = (out[o + 2] - cz) * inv;
     out[o + 7] *= inv;
+    attrs[a] = (attrs[a] - cx) * inv;
+    attrs[a + 1] = (attrs[a + 1] - cy) * inv;
+    attrs[a + 2] = (attrs[a + 2] - cz) * inv;
+    attrs[a + 7] *= inv; attrs[a + 8] *= inv; attrs[a + 9] *= inv;
   }
-  return { count, data: out, radius };
+  return { count, data: out, attrs, radius };
+}
+
+function parseSplatData(buffer) {
+  if (buffer.byteLength >= 4) {
+    const h = new Uint8Array(buffer, 0, 4);
+    if (h[0] === 0x47 && h[1] === 0x53 && h[2] === 0x50 && h[3] === 0x4c) return parseSplatBinary(buffer);
+  }
+  return parseSplatPLY(buffer);
+}
+
+function splatsToRenderData(splats) {
+  const count = splats.count;
+  const out = new Float32Array(count * 8);
+  const attrs = new Float32Array(count * 14);
+  const p = splats.positions, sh = splats.sh, op = splats.opacity_logits, sc = splats.scales;
+  const rot = splats.rotations;
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (let i = 0, o = 0, a = 0; i < count; i++, o += 8, a += 14) {
+    const b = i * 3;
+    const x = p[b], y = p[b + 1], z = p[b + 2];
+    const r = clamp01(0.5 + SH_C0 * sh[b]);
+    const g = clamp01(0.5 + SH_C0 * sh[b + 1]);
+    const bl = clamp01(0.5 + SH_C0 * sh[b + 2]);
+    const opacity = sigmoid(op[i]);
+    const s0 = Math.exp(sc[b]), s1 = Math.exp(sc[b + 1]), s2 = Math.exp(sc[b + 2]);
+    out[o] = x; out[o + 1] = y; out[o + 2] = z;
+    // sh stores coefficients per gaussian: [r,g,b, r,g,b, ...]
+    out[o + 3] = r; out[o + 4] = g; out[o + 5] = bl;
+    out[o + 6] = opacity;
+    out[o + 7] = Math.max(s0, s1, s2);
+    attrs[a] = x; attrs[a + 1] = y; attrs[a + 2] = z;
+    attrs[a + 3] = r; attrs[a + 4] = g; attrs[a + 5] = bl;
+    attrs[a + 6] = opacity;
+    attrs[a + 7] = s0; attrs[a + 8] = s1; attrs[a + 9] = s2;
+    if (rot && rot.length >= count * 4) {
+      const rb = i * 4;
+      let qw = rot[rb], qx = rot[rb + 1], qy = rot[rb + 2], qz = rot[rb + 3];
+      const ql = Math.hypot(qw, qx, qy, qz);
+      if (ql > 1e-8) { qw /= ql; qx /= ql; qy /= ql; qz /= ql; } else { qw = 1; qx = qy = qz = 0; }
+      attrs[a + 10] = qx; attrs[a + 11] = qy; attrs[a + 12] = qz; attrs[a + 13] = qw;
+    } else {
+      attrs[a + 10] = 0; attrs[a + 11] = 0; attrs[a + 12] = 0; attrs[a + 13] = 1;
+    }
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (z < minZ) minZ = z;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+    if (z > maxZ) maxZ = z;
+  }
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, cz = (minZ + maxZ) / 2;
+  let radius = 0;
+  const step = Math.max(1, Math.floor(count / 20000));
+  for (let i = 0; i < count; i += step) {
+    const o = i * 8;
+    const dx = out[o] - cx, dy = out[o + 1] - cy, dz = out[o + 2] - cz;
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (d > radius) radius = d;
+  }
+  if (!Number.isFinite(radius) || radius <= 0) radius = 1;
+  const inv = 1 / radius;
+  for (let o = 0, a = 0; o < out.length; o += 8, a += 14) {
+    out[o] = (out[o] - cx) * inv;
+    out[o + 1] = (out[o + 1] - cy) * inv;
+    out[o + 2] = (out[o + 2] - cz) * inv;
+    out[o + 7] *= inv;
+    attrs[a] = (attrs[a] - cx) * inv;
+    attrs[a + 1] = (attrs[a + 1] - cy) * inv;
+    attrs[a + 2] = (attrs[a + 2] - cz) * inv;
+    attrs[a + 7] *= inv; attrs[a + 8] *= inv; attrs[a + 9] *= inv;
+  }
+  return { count, data: out, attrs, radius };
 }
 
 /* ------------------------------------------------------------------ */
@@ -202,13 +329,17 @@ function renderPosterToCanvas(renderData, canvas) {
     if (z2 > maxZ) maxZ = z2;
   }
   const stride = 8;
-  for (let p = 0; p < pts.length; p += stride) {
+  const nPts = pts.length / stride;
+  const order = new Uint32Array(nPts);
+  for (let i = 0; i < nPts; i++) order[i] = i;
+  order.sort((a, b) => pts[a * stride + 2] - pts[b * stride + 2]);
+  for (let oi = 0; oi < nPts; oi++) {
+    const p = order[oi] * stride;
     const x = pts[p], y = pts[p + 1], z = pts[p + 2];
     const r = pts[p + 3], g = pts[p + 4], b = pts[p + 5];
     const opacity = pts[p + 6], gscale = pts[p + 7];
     const px = size * 0.5 + x * scale;
     const py = size * 0.5 - y * scale;
-    // Perspective boost close to camera.
     const depth = 1.9 - z * 0.55;
     const rad = Math.min(9, Math.max(0.8, (gscale * scale * 1.5) / depth));
     const spread = Math.min(12, Math.max(1, Math.ceil(rad * 1.8)));
@@ -218,17 +349,18 @@ function renderPosterToCanvas(renderData, canvas) {
     const y1 = Math.min(size - 1, Math.ceil(py + spread));
     const sigma = Math.max(0.55, rad * 0.72);
     const inv2s2 = 1 / (2 * sigma * sigma);
-    const energy = opacity * 0.9;
+    const energy = opacity * 1.8;
     for (let yy = y0; yy <= y1; yy++) {
       const dy = yy + 0.5 - py;
       for (let xx = x0; xx <= x1; xx++) {
         const dx = xx + 0.5 - px;
-        const w = Math.exp(-(dx * dx + dy * dy) * inv2s2) * energy;
-        if (w < 0.002) continue;
+        const a = Math.min(0.98, Math.exp(-(dx * dx + dy * dy) * inv2s2) * energy);
+        if (a < 0.002) continue;
         const idx = (yy * size + xx) * 4;
-        pixels[idx] += r * w;
-        pixels[idx + 1] += g * w;
-        pixels[idx + 2] += b * w;
+        const inv = 1 - a;
+        pixels[idx] = r * a + pixels[idx] * inv;
+        pixels[idx + 1] = g * a + pixels[idx + 1] * inv;
+        pixels[idx + 2] = b * a + pixels[idx + 2] * inv;
       }
     }
   }
@@ -237,10 +369,9 @@ function renderPosterToCanvas(renderData, canvas) {
   const out = image.data;
   for (let i = 0, n = size * size; i < n; i++) {
     const j = i * 4;
-    // Filmic-ish tone map, keep the dark backdrop.
-    out[j] = 255 * clamp01(1 - Math.exp(-pixels[j] * 1.9));
-    out[j + 1] = 255 * clamp01(1 - Math.exp(-pixels[j + 1] * 1.9));
-    out[j + 2] = 255 * clamp01(1 - Math.exp(-pixels[j + 2] * 1.9));
+    out[j] = 255 * clamp01(pixels[j]);
+    out[j + 1] = 255 * clamp01(pixels[j + 1]);
+    out[j + 2] = 255 * clamp01(pixels[j + 2]);
     out[j + 3] = 255;
   }
   ctx.putImageData(image, 0, 0);
@@ -401,47 +532,107 @@ export async function prepareFlitoInput(blob) {
 
 const VERT = `#version 300 es
 precision highp float;
-layout(location=0) in vec3 aPos;
-layout(location=1) in vec3 aColor;
-layout(location=2) in float aOpacity;
-layout(location=3) in float aScale;
+precision highp int;
+uniform sampler2D uData;
+uniform int uTexWidth;
 uniform float uYaw;
 uniform float uPitch;
 uniform float uDist;
 uniform float uFov;
-uniform float uAspect;
-uniform float uHeight;
+uniform float uViewW;
+uniform float uViewH;
+in uint aIndex;
+out vec2 vLocal;
 out vec4 vColor;
+
+vec4 fetchTexel(int i) {
+  int y = i / uTexWidth;
+  int x = i - y * uTexWidth;
+  return texelFetch(uData, ivec2(x, y), 0);
+}
+
 void main() {
+  int base = int(aIndex) * 4;
+  vec4 t0 = fetchTexel(base);
+  vec4 t1 = fetchTexel(base + 1);
+  vec4 t2 = fetchTexel(base + 2);
+  vec4 quat = fetchTexel(base + 3);
+  vec3 p = t0.xyz;
+  float opacity = clamp(t0.w, 0.0, 1.0);
+  vec3 color = t1.rgb;
+  vec3 sc = t2.xyz;
+
   float cy = cos(uYaw), sy = sin(uYaw);
   float cp = cos(uPitch), sp = sin(uPitch);
-  vec3 p = aPos;
-  // yaw around Y
-  p = vec3(cy * p.x + sy * p.z, p.y, -sy * p.x + cy * p.z);
-  // pitch around X
-  p = vec3(p.x, cp * p.y - sp * p.z, sp * p.y + cp * p.z);
-  float w = max(0.05, uDist - p.z);
-  vec2 xy = vec2((uFov / uAspect) * p.x, uFov * p.y) / w;
-  gl_Position = vec4(xy, 0.0, 1.0);
-  float px = aScale * uHeight * 0.5 * uFov / w;
-  // Each Gaussian is a soft, overlapping splat, not a single pixel: size the
-  // sprite to cover several standard deviations so nearby splats fuse into a
-  // solid, coloured surface instead of sparse particles.
-  gl_PointSize = clamp(px * 7.5, 2.5, 260.0);
-  float fade = clamp(px * 3.0, 0.65, 1.0);
-  float alpha = pow(clamp(aOpacity, 0.0, 1.0), 0.62) * fade;
-  vColor = vec4(aColor * alpha, alpha);
+  mat3 Rview = mat3(
+    cy, sp * sy, -cp * sy,
+    0.0, cp, sp,
+    sy, -sp * cy, cp * cy
+  );
+  vec3 q = Rview * p;
+  float w = uDist - q.z;
+  if (w <= 0.12 || opacity < 0.002) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    vLocal = vec2(0.0);
+    vColor = vec4(0.0);
+    return;
+  }
+
+  float qx = quat.x, qy = quat.y, qz = quat.z, qw = quat.w;
+  mat3 Rq = mat3(
+    1.0 - 2.0 * (qy * qy + qz * qz), 2.0 * (qx * qy + qz * qw), 2.0 * (qx * qz - qy * qw),
+    2.0 * (qx * qy - qz * qw), 1.0 - 2.0 * (qx * qx + qz * qz), 2.0 * (qy * qz + qx * qw),
+    2.0 * (qx * qz + qy * qw), 2.0 * (qy * qz - qx * qw), 1.0 - 2.0 * (qx * qx + qy * qy)
+  );
+  mat3 M = Rq * mat3(sc.x, 0.0, 0.0, 0.0, sc.y, 0.0, 0.0, 0.0, sc.z);
+  mat3 Sigma = M * transpose(M);
+  mat3 S = Rview * Sigma * transpose(Rview);
+
+  float focal = 0.5 * uViewH / tan(uFov * 0.5);
+  float invw = 1.0 / w;
+  float fx = focal * invw;
+  float jx = focal * q.x * invw * invw;
+  float jy = focal * q.y * invw * invw;
+  vec3 j0 = vec3(fx, 0.0, jx);
+  vec3 j1 = vec3(0.0, fx, jy);
+  float c00 = dot(j0, S * j0) + 0.3;
+  float c01 = dot(j0, S * j1);
+  float c11 = dot(j1, S * j1) + 0.3;
+  float mid = 0.5 * (c00 + c11);
+  float det = max(0.0, c00 * c11 - c01 * c01);
+  float disc = sqrt(max(0.0, mid * mid - det));
+  float l1 = mid + disc;
+  float l2 = max(0.0, mid - disc);
+  vec2 e1;
+  if (abs(c01) > 1e-8) e1 = normalize(vec2(c01, l1 - c00));
+  else e1 = c00 >= c11 ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+  vec2 e2 = vec2(-e1.y, e1.x);
+  float s1 = sqrt(l1);
+  float s2 = sqrt(l2);
+  float limit = max(uViewW, uViewH) * 0.55;
+  float r1 = min(3.0 * s1, limit);
+  float r2 = min(3.0 * s2, limit);
+  float cx = (gl_VertexID & 1) == 1 ? 1.0 : -1.0;
+  float cyv = (gl_VertexID & 2) != 0 ? 1.0 : -1.0;
+  vec2 corner = vec2(cx, cyv);
+  vec2 centerPx = vec2(focal * q.x * invw, focal * q.y * invw);
+  vec2 offsetPx = e1 * (cx * r1) + e2 * (cyv * r2);
+  vec2 invView = 2.0 / vec2(uViewW, uViewH);
+  gl_Position = vec4((centerPx + offsetPx) * invView, 0.0, 1.0);
+  vLocal = corner * vec2(r1 / max(1e-4, s1), r2 / max(1e-4, s2));
+  float alpha = pow(opacity, 0.85);
+  vColor = vec4(color * alpha, alpha);
 }`;
 
 const FRAG = `#version 300 es
 precision highp float;
+in vec2 vLocal;
 in vec4 vColor;
 out vec4 outColor;
 void main() {
-  vec2 p = gl_PointCoord * 2.0 - 1.0;
-  float d = dot(p, p);
-  if (d > 1.0) discard;
-  float g = exp(-d * 3.2) * (1.0 - d);
+  float r2 = dot(vLocal, vLocal);
+  if (r2 > 9.0) discard;
+  float g = exp(-0.5 * r2);
   outColor = vec4(vColor.rgb * g, vColor.a * g);
 }`;
 
@@ -471,6 +662,18 @@ function makeProgram(gl) {
     throw new Error(message);
   }
   return prog;
+}
+
+function deriveAttrs(data, count) {
+  const attrs = new Float32Array(count * 14);
+  for (let i = 0, o = 0, a = 0; i < count; i++, o += 8, a += 14) {
+    attrs[a] = data[o]; attrs[a + 1] = data[o + 1]; attrs[a + 2] = data[o + 2];
+    attrs[a + 3] = data[o + 3]; attrs[a + 4] = data[o + 4]; attrs[a + 5] = data[o + 5];
+    attrs[a + 6] = data[o + 6];
+    attrs[a + 7] = data[o + 7]; attrs[a + 8] = data[o + 7]; attrs[a + 9] = data[o + 7];
+    attrs[a + 10] = 0; attrs[a + 11] = 0; attrs[a + 12] = 0; attrs[a + 13] = 1;
+  }
+  return attrs;
 }
 
 function buildViewerDom(host, posterUrl) {
@@ -517,13 +720,13 @@ export async function mountViewer3D(host, source = {}) {
     if (source.data) {
       renderData = source.data;
     } else if (source.buffer) {
-      renderData = parseSplatPLY(source.buffer);
+      renderData = parseSplatData(source.buffer);
     } else if (source.url) {
       const res = await fetch(source.url, { signal: source.signal });
       if (!res.ok) throw new Error(`Could not load the 3D file (${res.status}).`);
       const buf = await res.arrayBuffer();
       if (disposed) return () => {};
-      renderData = parseSplatPLY(buf);
+      renderData = parseSplatData(buf);
     } else {
       throw new Error('No 3D data supplied.');
     }
@@ -567,33 +770,93 @@ export async function mountViewer3D(host, source = {}) {
     return () => observer.disconnect();
   }
 
+  const count = renderData.count;
+  const attrs = renderData.attrs ?? deriveAttrs(renderData.data, count);
   const program = makeProgram(gl);
-  const buffer = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  gl.bufferData(gl.ARRAY_BUFFER, renderData.data, gl.STATIC_DRAW);
-  const STRIDE = 8 * 4;
+
+  // Pack position, colour, opacity, scale and rotation into an RGBA32F data texture.
+  const texWidth = 1024;
+  const texHeight = Math.ceil((count * 4) / texWidth);
+  const texData = new Float32Array(texWidth * texHeight * 4);
+  for (let i = 0; i < count; i++) {
+    const s = i * 14, d = i * 16;
+    texData[d] = attrs[s]; texData[d + 1] = attrs[s + 1]; texData[d + 2] = attrs[s + 2]; texData[d + 3] = attrs[s + 6];
+    texData[d + 4] = attrs[s + 3]; texData[d + 5] = attrs[s + 4]; texData[d + 6] = attrs[s + 5]; texData[d + 7] = 0;
+    texData[d + 8] = attrs[s + 7]; texData[d + 9] = attrs[s + 8]; texData[d + 10] = attrs[s + 9]; texData[d + 11] = 0;
+    texData[d + 12] = attrs[s + 10]; texData[d + 13] = attrs[s + 11]; texData[d + 14] = attrs[s + 12]; texData[d + 15] = attrs[s + 13];
+  }
+  const dataTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, dataTex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, texWidth, texHeight, 0, gl.RGBA, gl.FLOAT, texData);
+
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  const indexBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, indexBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, count * 4, gl.DYNAMIC_DRAW);
   gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, STRIDE, 0);
-  gl.enableVertexAttribArray(1);
-  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, STRIDE, 3 * 4);
-  gl.enableVertexAttribArray(2);
-  gl.vertexAttribPointer(2, 1, gl.FLOAT, false, STRIDE, 6 * 4);
-  gl.enableVertexAttribArray(3);
-  gl.vertexAttribPointer(3, 1, gl.FLOAT, false, STRIDE, 7 * 4);
+  gl.vertexAttribIPointer(0, 1, gl.UNSIGNED_INT, 0, 0);
+  gl.vertexAttribDivisor(0, 1);
 
   const loc = {
+    data: gl.getUniformLocation(program, 'uData'),
+    texWidth: gl.getUniformLocation(program, 'uTexWidth'),
     yaw: gl.getUniformLocation(program, 'uYaw'),
     pitch: gl.getUniformLocation(program, 'uPitch'),
     dist: gl.getUniformLocation(program, 'uDist'),
     fov: gl.getUniformLocation(program, 'uFov'),
-    aspect: gl.getUniformLocation(program, 'uAspect'),
-    height: gl.getUniformLocation(program, 'uHeight'),
+    viewW: gl.getUniformLocation(program, 'uViewW'),
+    viewH: gl.getUniformLocation(program, 'uViewH'),
+  };
+
+  // Counting-sort splats back-to-front every frame with a fixed number of buckets.
+  const BUCKETS = 1024;
+  const sorted = new Uint32Array(count);
+  const depths = new Float32Array(count);
+  const bucketOf = new Uint16Array(count);
+  const bucketCount = new Uint32Array(BUCKETS);
+  const bucketCursor = new Uint32Array(BUCKETS);
+  const sortSplats = (yaw, pitch, dist) => {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const r20 = -cp * sy, r21 = sp, r22 = cp * cy;
+    let minW = Infinity, maxW = -Infinity;
+    for (let i = 0; i < count; i++) {
+      const a = i * 14;
+      const w = dist - (r20 * attrs[a] + r21 * attrs[a + 1] + r22 * attrs[a + 2]);
+      depths[i] = w;
+      if (w < minW) minW = w;
+      if (w > maxW) maxW = w;
+    }
+    const range = maxW - minW || 1;
+    bucketCount.fill(0);
+    for (let i = 0; i < count; i++) {
+      let b = ((maxW - depths[i]) / range * BUCKETS) | 0;
+      if (b >= BUCKETS) b = BUCKETS - 1;
+      if (b < 0) b = 0;
+      bucketOf[i] = b;
+      bucketCount[b]++;
+    }
+    let sum = 0;
+    for (let b = 0; b < BUCKETS; b++) {
+      bucketCursor[b] = sum;
+      sum += bucketCount[b];
+    }
+    for (let i = 0; i < count; i++) {
+      const b = bucketOf[i];
+      sorted[bucketCursor[b]++] = i;
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, indexBuffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, sorted);
   };
 
   const state = {
     yaw: 0.45,
     pitch: -0.16,
-    dist: 2.65,
+    dist: 1.9,
     spin: !matchMedia('(prefers-reduced-motion: reduce)').matches,
     dragging: false,
   };
@@ -632,26 +895,26 @@ export async function mountViewer3D(host, source = {}) {
     last = now;
     if (state.spin && !state.dragging) state.yaw += dt * 0.45;
     const w = canvas.width, h = canvas.height;
+    sortSplats(state.yaw, state.pitch, state.dist);
     gl.viewport(0, 0, w, h);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.disable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(program);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    for (let i = 0; i < 4; i++) gl.enableVertexAttribArray(i);
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, STRIDE, 0);
-    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, STRIDE, 12);
-    gl.vertexAttribPointer(2, 1, gl.FLOAT, false, STRIDE, 24);
-    gl.vertexAttribPointer(3, 1, gl.FLOAT, false, STRIDE, 28);
+    gl.bindVertexArray(vao);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, dataTex);
+    gl.uniform1i(loc.data, 0);
+    gl.uniform1i(loc.texWidth, texWidth);
     gl.uniform1f(loc.yaw, state.yaw);
     gl.uniform1f(loc.pitch, state.pitch);
     gl.uniform1f(loc.dist, state.dist);
     gl.uniform1f(loc.fov, 1.65);
-    gl.uniform1f(loc.aspect, w / Math.max(1, h));
-    gl.uniform1f(loc.height, h);
-    gl.drawArrays(gl.POINTS, 0, renderData.count);
+    gl.uniform1f(loc.viewW, w);
+    gl.uniform1f(loc.viewH, h);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
     if (!ready) {
       ready = true;
       status.hidden = true;
@@ -684,7 +947,7 @@ export async function mountViewer3D(host, source = {}) {
   };
   const onWheel = (e) => {
     e.preventDefault();
-    state.dist = Math.max(1.25, Math.min(6.5, state.dist * Math.exp(e.deltaY * 0.0012)));
+    state.dist = Math.max(0.9, Math.min(6.0, state.dist * Math.exp(e.deltaY * 0.0012)));
   };
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('pointermove', onMove);
@@ -692,7 +955,7 @@ export async function mountViewer3D(host, source = {}) {
   canvas.addEventListener('pointercancel', onUp);
   canvas.addEventListener('wheel', onWheel, { passive: false });
   resetBtn.addEventListener('click', () => {
-    state.yaw = 0.45; state.pitch = -0.16; state.dist = 2.65;
+    state.yaw = 0.45; state.pitch = -0.16; state.dist = 1.9;
   });
   spinBtn.addEventListener('click', () => {
     state.spin = !state.spin;
@@ -717,7 +980,9 @@ export async function mountViewer3D(host, source = {}) {
     canvas.removeEventListener('wheel', onWheel);
     canvas.removeEventListener('webglcontextlost', onLost);
     try {
-      gl.deleteBuffer(buffer);
+      gl.deleteBuffer(indexBuffer);
+      gl.deleteVertexArray(vao);
+      gl.deleteTexture(dataTex);
       gl.deleteProgram(program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     } catch {}

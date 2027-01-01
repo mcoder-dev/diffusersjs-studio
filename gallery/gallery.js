@@ -1,3 +1,5 @@
+import { mountViewer3D } from '../viewer3d.js';
+
 const DB_NAME = 'diffusers-demo';
 const STORE = 'images';
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -13,17 +15,29 @@ const MODEL_NAMES = {
   'Wan-AI/Wan2.1-T2V-1.3B-Diffusers': 'Wan 2.1',
   'kandinskylab/Kandinsky-ImageSR-2.0-GGUF': 'Kandinsky ImageSR',
   'ACE-Music/acestep-v15-xl-turbo-diffusers': 'ACE-Step 1.5 XL Turbo',
+  'apple/FLiTo': 'FLiTo',
 };
-const KIND_LABEL = { image: 'Image', video: 'Video', audio: 'Audio' };
-const KIND_ICON = { image: '#i-image', video: '#i-video', audio: '#i-audio' };
-const KIND_TASK = { image: 'Image generation', video: 'Video generation', audio: 'Music generation' };
+const KIND_LABEL = { image: 'Image', video: 'Video', audio: 'Audio', '3d': '3D' };
+const KIND_ICON = { image: '#i-image', video: '#i-video', audio: '#i-audio', '3d': '#i-cube' };
+const KIND_TASK = { image: 'Image generation', video: 'Video generation', audio: 'Music generation', '3d': 'Image to 3D' };
 const EXTENSIONS = {
   'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/gif': 'gif',
   'video/mp4': 'mp4', 'video/webm': 'webm',
   'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav',
   'audio/ogg': 'ogg', 'audio/flac': 'flac', 'audio/mp4': 'm4a',
+  'model/ply': 'ply', 'application/octet-stream': 'ply',
 };
 const TIME_SIGNATURES = { 3: '3/4', 4: '4/4', 6: '6/8' };
+
+// Built-in 3D examples: real FLiTo image-to-3D outputs shipped with the studio.
+const THREE_EXAMPLES = [
+  { slug: 'alien', title: 'Alien', gaussians: 60000 },
+  { slug: 'flower', title: 'White flower', gaussians: 60000 },
+  { slug: 'duck', title: 'Rubber duck', gaussians: 60000 },
+  { slug: 'paddle', title: 'Ping-pong paddle', gaussians: 60000 },
+  { slug: 'wombat', title: 'Wombat', gaussians: 60000 },
+];
+let stopViewer = null;
 
 const $ = (selector) => document.querySelector(selector);
 const state = {
@@ -61,7 +75,7 @@ function icon(id, className = 'icon') {
 }
 
 function kindOf(record) {
-  return record.audio ? 'audio' : record.video ? 'video' : 'image';
+  return record.three ? '3d' : record.audio ? 'audio' : record.video ? 'video' : 'image';
 }
 
 function modelName(id) {
@@ -95,11 +109,16 @@ function snippet(record) {
 }
 
 function extensionFor(kind, blob) {
+  if (kind === '3d') return 'ply';
   const type = String(blob?.type || '').toLowerCase();
   return EXTENSIONS[type] || (kind === 'video' ? 'mp4' : kind === 'audio' ? 'mp3' : 'png');
 }
 
 function fileName(item) {
+  if (item.record.example && item.record.title) {
+    const slug = String(item.record.title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'example';
+    return `diffusers-${item.kind}-${slug}.${extensionFor(item.kind, item.record.blob)}`;
+  }
   const short = String(item.record.id).replace(/[^a-z0-9]/gi, '').slice(0, 8) || 'result';
   return `diffusers-${item.kind}-${short}.${extensionFor(item.kind, item.record.blob)}`;
 }
@@ -242,6 +261,18 @@ function createCard(item) {
     wrap.append(canvas);
     media.append(wrap);
     waveCanvases.push([canvas, record.waveform]);
+  } else if (kind === '3d') {
+    const image = el('img');
+    image.src = record.poster
+      ? blobUrl(`${item.id}:poster`, record.poster)
+      : blobUrl(`${item.id}:blob`, record.blob);
+    image.alt = text.slice(0, 160);
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    media.append(image);
+    const cube = el('span', 'g-play g-cube');
+    cube.append(icon('#i-cube'));
+    media.append(cube);
   } else {
     const blob = record.blob;
     if (kind === 'video') {
@@ -284,8 +315,8 @@ function createCard(item) {
   prompt.title = text;
   const sub = el('div', 'g-card-sub');
   sub.append(el('span', 'g-model', modelName(record.model)));
-  const time = el('time', null, formatDate(record.createdAt));
-  if (record.createdAt) time.dateTime = new Date(record.createdAt).toISOString();
+  const time = el('time', null, record.example ? 'Example' : formatDate(record.createdAt));
+  if (record.createdAt && !record.example) time.dateTime = new Date(record.createdAt).toISOString();
   sub.append(time);
   body.append(prompt, sub);
   card.append(media, body);
@@ -298,10 +329,13 @@ function createCard(item) {
 function render() {
   const all = state.items;
   const counts = {
-    image: all.filter((item) => item.kind === 'image').length,
-    video: all.filter((item) => item.kind === 'video').length,
-    audio: all.filter((item) => item.kind === 'audio').length,
+    image: all.filter((item) => item.kind === 'image' && !item.record.example).length,
+    video: all.filter((item) => item.kind === 'video' && !item.record.example).length,
+    audio: all.filter((item) => item.kind === 'audio' && !item.record.example).length,
+    '3d': all.filter((item) => item.kind === '3d' && !item.record.example).length,
   };
+  const saved = all.filter((item) => !item.record.example);
+  const examples = all.length - saved.length;
   const visible = all.filter(matchesQuery);
 
   if (state.loading) {
@@ -309,16 +343,23 @@ function render() {
   } else if (state.error) {
     count.textContent = 'Gallery storage is unavailable in this browser.';
   } else if (!all.length) {
-    count.textContent = 'Nothing saved yet — images, videos and songs you generate in the studio appear here.';
+    count.textContent = 'Nothing saved yet — images, videos, songs and 3D models you generate in the studio appear here.';
   } else {
-    const parts = [`${all.length} item${all.length === 1 ? '' : 's'} saved locally in this browser`];
-    if (counts.image) parts.push(`${counts.image} image${counts.image === 1 ? '' : 's'}`);
-    if (counts.video) parts.push(`${counts.video} video${counts.video === 1 ? '' : 's'}`);
-    if (counts.audio) parts.push(`${counts.audio} audio`);
+    const parts = [];
+    if (saved.length) {
+      parts.push(`${saved.length} item${saved.length === 1 ? '' : 's'} saved locally in this browser`);
+      if (counts.image) parts.push(`${counts.image} image${counts.image === 1 ? '' : 's'}`);
+      if (counts.video) parts.push(`${counts.video} video${counts.video === 1 ? '' : 's'}`);
+      if (counts.audio) parts.push(`${counts.audio} audio`);
+      if (counts['3d']) parts.push(`${counts['3d']} 3D`);
+    } else {
+      parts.push('No media saved in this browser yet');
+    }
+    if (examples) parts.push(`${examples} built-in 3D example${examples === 1 ? '' : 's'}`);
     count.textContent = parts.join(' · ');
   }
 
-  clearButton.hidden = !all.length || !!state.error;
+  clearButton.hidden = !saved.length || !!state.error;
   for (const button of $('#filters').children) {
     button.setAttribute('aria-pressed', String(button.dataset.filter === state.filter));
   }
@@ -345,7 +386,7 @@ function render() {
     cta.hidden = true;
   } else if (!all.length && !state.loading) {
     title.textContent = 'Your gallery is empty';
-    description.textContent = 'Images, videos and songs you generate in Diffusers.js Studio are saved in this browser and show up here.';
+    description.textContent = 'Images, videos, songs and 3D models you generate in Diffusers.js Studio are saved in this browser and show up here.';
     cta.hidden = false;
   } else {
     title.textContent = 'No matches';
@@ -357,8 +398,9 @@ function render() {
 function metadataRows(record, kind) {
   const rows = [];
   rows.push(['Model', modelName(record.model)]);
-  rows.push(['Type', record.factor ? 'Super resolution' : record.references ? 'Image editing' : KIND_TASK[kind]]);
-  if (record.width && record.height) rows.push(['Size', `${record.width} × ${record.height}`]);
+  rows.push(['Type', kind === '3d' ? 'Image to 3D' : record.factor ? 'Super resolution' : record.references ? 'Image editing' : KIND_TASK[kind]]);
+  if (kind === '3d' && record.gaussians) rows.push(['Gaussians', Number(record.gaussians).toLocaleString()]);
+  if (record.width && record.height && kind !== '3d') rows.push(['Size', `${record.width} × ${record.height}`]);
   if (kind === 'audio') {
     const length = formatLength(record.duration);
     if (length) rows.push(['Length', length]);
@@ -371,7 +413,8 @@ function metadataRows(record, kind) {
   if (record.seed != null) rows.push(['Seed', String(record.seed)]);
   if (record.factor) rows.push(['Scale', `${record.factor}×`]);
   if (record.seconds != null && Number.isFinite(Number(record.seconds))) rows.push(['Generated in', `${Number(record.seconds).toFixed(1)} s`]);
-  rows.push(['Created', formatDate(record.createdAt, true)]);
+  if (record.example) rows.push(['Source', 'Built-in 3D example']);
+  else rows.push(['Created', formatDate(record.createdAt, true)]);
   return rows;
 }
 
@@ -391,7 +434,11 @@ function openLightbox(item) {
 
   const stage = el('div', 'g-lb-stage');
   let audioCanvas = null;
-  if (kind === 'image') {
+  let threeHost = null;
+  if (kind === '3d') {
+    threeHost = el('div', 'g-lb-three');
+    stage.append(threeHost);
+  } else if (kind === 'image') {
     const image = el('img');
     image.src = url;
     image.alt = text || snippet(record);
@@ -456,20 +503,35 @@ function openLightbox(item) {
   download.append(icon('#i-download'), document.createTextNode('Download'));
   const openLibrary = el('a', 'chip', 'Open library');
   openLibrary.href = '../#library';
-  const remove = el('button', 'chip danger');
-  remove.type = 'button';
-  remove.append(icon('#i-trash'), document.createTextNode('Delete'));
-  remove.addEventListener('click', async () => {
-    const removed = await deleteItem(item);
-    if (removed) lightbox.close();
-  });
-  actions.append(download, openLibrary, remove);
+  actions.append(download, openLibrary);
+  if (!record.example) {
+    const remove = el('button', 'chip danger');
+    remove.type = 'button';
+    remove.append(icon('#i-trash'), document.createTextNode('Delete'));
+    remove.addEventListener('click', async () => {
+      const removed = await deleteItem(item);
+      if (removed) lightbox.close();
+    });
+    actions.append(remove);
+  }
   info.append(actions);
 
   wrap.append(close, stage, info);
+  stopViewer?.();
+  stopViewer = null;
   lightbox.replaceChildren(wrap);
   if (!lightbox.open) lightbox.showModal();
   if (audioCanvas) requestAnimationFrame(() => drawWave(audioCanvas, record.waveform));
+  if (threeHost) {
+    const posterUrl = record.poster ? blobUrl(`${item.id}:poster`, record.poster) : undefined;
+    mountViewer3D(threeHost, { url, posterUrl }).then((cleanup) => {
+      if (lightbox.open && threeHost.isConnected) stopViewer = cleanup;
+      else cleanup();
+    }).catch((error) => {
+      console.error(error);
+      showToast('Could not show this 3D model');
+    });
+  }
 }
 
 async function deleteItem(item) {
@@ -500,7 +562,7 @@ async function deleteItem(item) {
 }
 
 async function clearGallery() {
-  if (!confirm('Permanently delete all generated images, videos and songs from this browser?')) return;
+  if (!confirm('Permanently delete all generated images, videos, songs and 3D models from this browser?')) return;
   try {
     const db = await openDb();
     try {
@@ -514,8 +576,10 @@ async function clearGallery() {
     } finally {
       db.close();
     }
-    state.items = [];
-    revokeAll();
+    const examples = state.items.filter((item) => item.record.example);
+    for (const item of state.items) revokeItem(item);
+    state.urls.clear();
+    state.items = examples;
     render();
     showToast('Gallery cleared');
   } catch (error) {
@@ -524,20 +588,58 @@ async function clearGallery() {
   }
 }
 
+async function loadThreeExamples() {
+  const results = await Promise.all(THREE_EXAMPLES.map(async (example) => {
+    try {
+      const base = `../assets/three/${example.slug}`;
+      const [plyRes, posterRes, inputRes] = await Promise.all([
+        fetch(`${base}.ply`),
+        fetch(`${base}-poster.webp`),
+        fetch(`${base}.webp`),
+      ]);
+      if (!plyRes.ok) return null;
+      const blob = await plyRes.blob();
+      const poster = posterRes.ok ? await posterRes.blob() : undefined;
+      const input = inputRes.ok ? await inputRes.blob() : undefined;
+      return {
+        id: `example-three-${example.slug}`,
+        title: example.title,
+        example: true,
+        model: 'apple/FLiTo',
+        three: true,
+        width: 512,
+        height: 512,
+        gaussians: example.gaussians || undefined,
+        prompt: '',
+        blob,
+        ...(poster ? { poster } : {}),
+        ...(input ? { inputs: [input] } : {}),
+        createdAt: 0,
+      };
+    } catch (error) {
+      console.warn('Could not load 3D example', example.slug, error);
+      return null;
+    }
+  }));
+  return results.filter(Boolean);
+}
+
 async function load() {
   state.loading = true;
   state.error = null;
   render();
   try {
-    const records = await readAll();
+    const [records, examples] = await Promise.all([readAll(), loadThreeExamples()]);
     revokeAll();
-    state.items = records
+    const saved = records
       .filter((record) => record && record.id && (record.blob instanceof Blob || record.poster instanceof Blob))
       .map((record) => {
         const kind = kindOf(record);
         return { id: String(record.id), record, kind };
       })
       .sort((a, b) => (Number(b.record.createdAt) || 0) - (Number(a.record.createdAt) || 0));
+    const exampleItems = examples.map((record) => ({ id: record.id, record, kind: '3d' }));
+    state.items = [...saved, ...exampleItems];
   } catch (error) {
     console.error(error);
     state.items = [];
@@ -566,6 +668,8 @@ lightbox.addEventListener('click', (event) => {
 });
 lightbox.addEventListener('close', () => {
   for (const media of lightbox.querySelectorAll('video, audio')) media.pause();
+  stopViewer?.();
+  stopViewer = null;
   lightbox.replaceChildren();
 });
 

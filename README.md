@@ -1,20 +1,17 @@
 # Diffusers.js Studio
 
-Image, video and music generation right in your browser on WebGPU — no install, no server, no uploads. Models are downloaded once and kept in your browser's storage.
+Image, video, music and 3D generation right in your browser on WebGPU — no install, no server, no uploads. Models are downloaded once and kept in your browser's storage.
 
 Built off of [webgpu-kernels/diffusers.js](https://huggingface.co/spaces/webgpu-kernels/diffusers.js) on Hugging Face.
 
-[![Watch the tour](assets/tour-home.webp)](https://github.com/mcoder-dev/diffusersjs-studio/releases/download/v1.0.0/tour.mp4)
 
-## Tour
+## Screenshots
 
-[Watch the 18-second tour (tour.mp4)](https://github.com/mcoder-dev/diffusersjs-studio/releases/download/v1.0.0/tour.mp4)
+See the 3D home screen, the live wave field while a model is generating, the 3D result page with the full Gaussian-splat model, and the local gallery.
 
-See the home screen, the live wave field while a model is generating, the result page with image editing, and your local gallery.
-
-| Home | Generating | Result page | Gallery |
+| Home | Generating | 3D result page | Gallery |
 | --- | --- | --- | --- |
-| ![Home screen](assets/tour-home.webp) | ![Wave field while generating](assets/tour-generating.webp) | ![Generated image result](assets/tour-result.webp) | ![Local gallery](assets/tour-gallery.webp) |
+| ![3D home screen](assets/tour-home.webp) | ![Wave field while generating](assets/tour-generating.webp) | ![3D result with a full Gaussian-splat model](assets/tour-result.webp) | ![Local gallery with 3D examples](assets/tour-gallery.webp) |
 
 ## Examples
 
@@ -35,10 +32,11 @@ All of these images were generated directly in the browser with **Bonsai Image �
 ## What's here
 
 - **Image generation** with Bonsai Image, Qwen-Image 2.1 (with the DMD2 Lightning LoRA), FLUX.3 Klein and DreamLite.
-- **Local gallery** at `/gallery`: every image, video and song you generate is kept in this browser and shown there, with previews, search, downloads and delete.
+- **Local gallery** at `/gallery`: every image, video, song and 3D model you generate is kept in this browser and shown there, with previews, search, downloads and delete. It also ships five built-in FLiTo 3D examples.
 - **Image editing and super resolution** (Qwen-Image edit, Kandinsky ImageSR 2.0 upscaling).
 - **Video generation** with Wan 2.1.
 - **Music generation** with ACE-Step 1.5 XL Turbo, from a prompt and optional lyrics.
+- **3D generation** with Apple's FLiTo: turns one transparent or plain-background object picture into 3D Gaussian splats, shown in an interactive WebGL 3D viewer and downloaded as `.ply`.
 - Colored model provider logos from their Hugging Face profiles, shown on black or white tiles.
 - A theme switch in the top-right corner: **Dark**, **Light** or **Auto** (follows your system).
 
@@ -55,4 +53,4 @@ Then open <http://localhost:8765> in a WebGPU-capable browser (a recent Chrome, 
 ## Credits
 
 - Original project: [webgpu-kernels/diffusers.js](https://huggingface.co/spaces/webgpu-kernels/diffusers.js) — built off of this Space.
-- Model weights and provider logos belong to their respective authors on Hugging Face: [prism-ml](https://huggingface.co/prism-ml), [Qwen](https://huggingface.co/Qwen), [black-forest-labs](https://huggingface.co/black-forest-labs), [carlofkl](https://huggingface.co/carlofkl), [Wan-AI](https://huggingface.co/Wan-AI), [kandinskylab](https://huggingface.co/kandinskylab) and [ACE-Music](https://huggingface.co/ACE-Music).
+- Model weights and provider logos belong to their respective authors on Hugging Face: [prism-ml](https://huggingface.co/prism-ml), [Qwen](https://huggingface.co/Qwen), [black-forest-labs](https://huggingface.co/black-forest-labs), [carlofkl](https://huggingface.co/carlofkl), [Wan-AI](https://huggingface.co/Wan-AI), [kandinskylab](https://huggingface.co/kandinskylab) and [ACE-Music](https://huggingface.co/ACE-Music) and [apple](https://huggingface.co/apple).

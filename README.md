@@ -4,7 +4,6 @@ Image, video, music and 3D generation right in your browser on WebGPU â€” no ins
 
 Built off of [webgpu-kernels/diffusers.js](https://huggingface.co/spaces/webgpu-kernels/diffusers.js) on Hugging Face.
 
-
 ## Screenshots
 
 See the 3D home screen, the live wave field while a model is generating, the 3D result page with the full Gaussian-splat model, and the local gallery.
@@ -28,6 +27,18 @@ All of these images were generated directly in the browser with **Bonsai Image Â
 | Dawn fisherman | An astronaut in a white suit sitting on a wooden dock fishing in a calm mountain lake at dawn, soft pastel colors, digital painting | ![Astronaut fishing at dawn](assets/bonsai-astronaut-fishing.webp) |
 | Windowsill terrarium | A glass terrarium with tiny mushrooms and ferns on a windowsill, soft morning backlight, macro photography | ![Glass terrarium with mushrooms and ferns](assets/bonsai-terrarium.webp) |
 | Fireside reader | A fluffy orange cat wearing round glasses reading a newspaper in a tiny armchair by a fireplace, oil painting | ![Orange cat reading a newspaper](assets/bonsai-cat-newspaper.webp) |
+
+## 3D examples
+
+All five 3D models were generated directly in the browser with **FLiTo** (`apple/FLiTo`) and are built into the 3D tab and gallery. The poster column shows the full rendered Gaussian-splat model; open the app to rotate, zoom and inspect each one interactively.
+
+| Input picture | Full 3D model | Gaussians |
+| --- | --- | --- |
+| ![Alien input](assets/three/alien.webp) | ![Alien 3D Gaussian splat](assets/three/alien-poster.webp) | 387,584 |
+| ![White flower input](assets/three/flower.webp) | ![White flower 3D Gaussian splat](assets/three/flower-poster.webp) | 465,792 |
+| ![Rubber duck input](assets/three/duck.webp) | ![Rubber duck 3D Gaussian splat](assets/three/duck-poster.webp) | 585,280 |
+| ![Ping-pong paddle input](assets/three/paddle.webp) | ![Ping-pong paddle 3D Gaussian splat](assets/three/paddle-poster.webp) | 248,576 |
+| ![Wombat input](assets/three/wombat.webp) | ![Wombat 3D Gaussian splat](assets/three/wombat-poster.webp) | 789,888 |
 
 ## What's here
 
